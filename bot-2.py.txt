@@ -1,0 +1,39 @@
+import telebot
+import google.generativeai as genai
+
+TELEGRAM_TOKEN = "8589574626:AAFJ5cB4CdX_hQZ5MV2GthJEqVjJAQQgnt0"
+GEMINI_API_KEY = "AIzaSyCXLeHQKVfiEI_3CfKMv94eyIdpknZaoLA"
+
+genai.configure(api_key=GEMINI_API_KEY)
+model = genai.GenerativeModel(
+    model_name="gemini-2.0-flash",
+    system_instruction="Ты полезный AI ассистент. Отвечай на русском."
+)
+
+bot = telebot.TeleBot(TELEGRAM_TOKEN)
+chat_sessions = {}
+
+def get_chat(user_id):
+    if user_id not in chat_sessions:
+        chat_sessions[user_id] = model.start_chat(history=[])
+    return chat_sessions[user_id]
+
+@bot.message_handler(commands=["start"])
+def start(message):
+    bot.reply_to(message, "👋 Привет! Задай любой вопрос!")
+
+@bot.message_handler(commands=["clear"])
+def clear(message):
+    chat_sessions[message.from_user.id] = model.start_chat(history=[])
+    bot.reply_to(message, "🗑️ История очищена!")
+
+@bot.message_handler(func=lambda m: True)
+def handle(message):
+    bot.send_chat_action(message.chat.id, "typing")
+    try:
+        response = get_chat(message.from_user.id).send_message(message.text)
+        bot.reply_to(message, response.text)
+    except Exception as e:
+        bot.reply_to(message, f"❌ Ошибка: {e}")
+
+bot.infinity_polling()
